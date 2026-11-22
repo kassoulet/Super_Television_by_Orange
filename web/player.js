@@ -55,12 +55,13 @@ function crtDraw() { if (crtLines !== cvs.height) crt.setOptions({ lines: crtLin
 async function setCrt(on) {
   if (on && !crt) {
     try { crt = await (await import('./vendor/cathode/src/index.js')).createCRT($('crt'), { dataUrl: 'vendor/cathode/assets/crt/', aspect: 4 / 3, lines: crtLines = cvs.height }); }
-    catch (e) { console.error('CRT shader unavailable', e); return; }
+    catch (e) { console.error('CRT shader unavailable', e); $('crtb').textContent = 'CRT n/a'; $('crtb').title = 'CRT shader unavailable: ' + e.message; return; }
   }
   $('crt').hidden = !on; cvs.hidden = on; $('crtb').classList.toggle('on', on);
   crtOn = on; if (on) draw(cur());
 }
 $('crtb').onclick = () => setCrt($('crt').hidden);
+if (new URLSearchParams(location.search).has('crt')) setCrt(true);
 const sync = () => { $('pp').textContent = playing ? 'Pause' : 'Play'; };
 async function play() {
   if (!ready) return;
