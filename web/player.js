@@ -31,6 +31,7 @@ function draw(t) {
   const p = ctx.pal;
   for (let k = 0; k < 320 * ctx.h; k++) { const j = ctx.fb[k] * 3; px[k] = 0xff000000 | p[j + 2] << 16 | p[j + 1] << 8 | p[j]; }
   g.putImageData(img, 0, 0);
+  if (crtOn) crtDraw();
 }
 async function initAudio() {
   const { ChiptuneJsPlayer } = await import('./vendor/chiptune3.js');
@@ -48,6 +49,18 @@ function layout() {
   $('stage').style.width = w + 'px'; $('stage').style.height = h + 'px';
 }
 addEventListener('resize', layout); document.addEventListener('fullscreenchange', layout); layout();
+// Optional CRT shader (@kassoulet/cathode, WebGL2) drawn from the 2D canvas into #crt; off by default (the plain canvas is the exact pixels).
+let crt = null, crtOn = false, crtLines = 0;
+function crtDraw() { if (crtLines !== cvs.height) crt.setOptions({ lines: crtLines = cvs.height }); crt.render(cvs, now()); }
+async function setCrt(on) {
+  if (on && !crt) {
+    try { crt = await (await import('./vendor/cathode/src/index.js')).createCRT($('crt'), { dataUrl: 'vendor/cathode/assets/crt/', aspect: 4 / 3, lines: crtLines = cvs.height }); }
+    catch (e) { console.error('CRT shader unavailable', e); return; }
+  }
+  $('crt').hidden = !on; cvs.hidden = on; $('crtb').classList.toggle('on', on);
+  crtOn = on; if (on) draw(cur());
+}
+$('crtb').onclick = () => setCrt($('crt').hidden);
 const sync = () => { $('pp').textContent = playing ? 'Pause' : 'Play'; };
 async function play() {
   if (!ready) return;
@@ -69,7 +82,7 @@ addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); toggle(); } else if (k === 'ArrowLeft') seek(cur() - big); else if (k === 'ArrowRight') seek(cur() + big);
   else if (k === 'ArrowUp') seek(FX[Math.max(0, fxAt(cur()) - 1)].t0 + 0.01);
   else if (k === 'ArrowDown') seek(FX[Math.min(FX.length - 1, fxAt(cur()) + 1)].t0 + 0.01);
-  else if (k === 'f' || k === 'F') $('fs').click(); else if (k === 'm' || k === 'M') { muted = !muted; cp && cp.setVol(muted ? 0 : 1); }
+  else if (k === 'f' || k === 'F') $('fs').click(); else if (k === 'c' || k === 'C') $('crtb').click(); else if (k === 'm' || k === 'M') { muted = !muted; cp && cp.setVol(muted ? 0 : 1); }
 });
 function loop() {
   const t = cur(), i = fxAt(t);
