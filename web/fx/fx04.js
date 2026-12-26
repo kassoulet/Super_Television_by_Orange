@@ -4,13 +4,15 @@
 // palette (0x4931f): out[o*16+i] = ((P2[i]*F>>8)*9 + P1[o]*6)>>3 (<=63) * F >> 8 with P1 = chunk 15 palette, P2 = 0x5f81f, F = fade [0x60698].
 // STATEFUL: T is a recursion over all frames since the entry; render(t) replays from the first frame (cached, forward continues; ~2 ms/frame).
 // ISR (0x49459, PIT 70.0027 Hz): A+=9, B-=38, C-=26, D+=25 (&0xfff), [0x5f817]+=2, E+=3 -> [0x5f4a0]=(SIN[E]+0x5dc)>>1; F+=8 in order 15 (to 256), F-=8 in order 16 from row 0x30 (to 0). Loop exits at order 17.
-// UNRESOLVED: entry (= exit of effect 3: order 15, i.e. at(15,0)), the start-up ticks NINIT and the frame pace TPF (ticks per loop pass: machine speed; here the harness's 3).
+// Pace: every loop pass ends with a retrace wait (0x493f4), so a CPU that finishes a pass within one refresh draws 70.086 pictures/s; the motion follows the 70.0027 Hz ISR ticks, the feedback goes per pass.
+// UNRESOLVED: entry (= exit of effect 3: order 15, i.e. at(15,0)) and the start-up ticks NINIT (machine speed).
 import {pos,at} from './timeline.js';
-import {to8} from './common.js';
+import {to8,VSYNC} from './common.js';
 import {endState,NINIT as N3} from './swirl.js';
 import {TE} from './fx03.js';
 export const TICK_HZ=1193182/17045;
-export const NINIT=1, TPF=3;   // harness-measured (tools/fx4check.mjs): 1 start-up tick; 270 of 294 passes take exactly 3 ticks (2: 13, 4: 11) = 23.4 fps; the pass length depends on the machine speed: UNRESOLVED
+export const NINIT=0;   // ISR ticks before the first pass (measured at 200 MIPS; 1 at 20 MIPS)
+export const ticksAt=k=>NINIT+Math.floor(k/VSYNC*TICK_HZ);   // ISR ticks before pass k: one pass per retrace
 let SIN,P2,C,O,Cw,Ow,P1;
 export async function init(assets){
   const get=async(n,u)=>new Uint8Array(assets?assets[n]:await (await fetch('assets/'+u)).arrayBuffer());
@@ -52,10 +54,13 @@ export function palette(S,pal){
 let ST,T,Tw,te,tx;
 export const entry=()=>(tx??=(()=>{const x=endState(3,TE);return TE+x.n/TICK_HZ})());
 const reset=()=>{ST={k:-1,S:newS(),vram:new Uint8Array(64000),pal:new Uint8Array(768)};T=C.slice();Tw=new Uint32Array(T.buffer)};
+const CK=64,chk=[];   // checkpoint after every 64th pass, for seeks
+const restore=c=>{T=c.T.slice();Tw=new Uint32Array(T.buffer);ST={k:c.k,S:{...c.S},vram:c.vram.slice(),pal:new Uint8Array(768)};palette(ST.S,ST.pal)};
 export function render(t,ctx){
   const t0=entry(), t1=at(17,0); if(t<t0||t>=t1)return false;
-  const k=Math.floor(((t-t0)*TICK_HZ-NINIT)/TPF); if(!ST||k<ST.k)reset();
-  while(ST.k<k){ST.k++;const n=NINIT+ST.k*TPF;const S=ST.S;
+  const k=Math.floor((t-t0-NINIT/TICK_HZ)*VSYNC);
+  if(!ST||k<ST.k||k-ST.k>CK){const c=chk[Math.min(Math.floor(k/CK),chk.length-1)]; if(c&&(!ST||k<ST.k||c.k>ST.k))restore(c); else if(!ST||k<ST.k)reset()}
+  while(ST.k<k){ST.k++;const n=ticksAt(ST.k);const S=ST.S;
     while(S.n<n){const p=pos(t0+(S.n+1)/TICK_HZ);isrStep(S,p.order,p.row)}
-    frame(S,T,Tw,ST.vram);if(ST.k===k)palette(S,ST.pal)}
+    frame(S,T,Tw,ST.vram);if(ST.k===k)palette(S,ST.pal);if(ST.k%CK===0&&!chk[ST.k/CK])chk[ST.k/CK]={k:ST.k,S:{...S},T:T.slice(),vram:ST.vram.slice()}}
   ctx.idx.set(ST.vram);ctx.pal.set(ST.pal);return true}

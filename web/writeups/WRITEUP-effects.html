@@ -265,9 +265,9 @@ draws at every tick (the picture is a function of the tick)</td>
 </tr>
 <tr>
 <td>9</td>
-<td>0 differing, frames 0..347 of 350</td>
+<td>0 differing on all 350 passes of the original's loop</td>
 <td>exact</td>
-<td>frame rate (13 fps is a free choice), entry</td>
+<td>the dissolve speed (13 steps/s is our choice), entry</td>
 </tr>
 <tr>
 <td>10</td>
@@ -588,8 +588,12 @@ feedback error decays by 3/4 per frame, so a seek <strong>replays from
 the first frame</strong> (stateful, cached, 0.3-2 ms/frame); the oracle
 run needed <code>NOIRQ</code> over the table build (ticks injected
 inside it mixed two states), which is why the first 40 frames are not
-compared. <em>Not derived</em>: NINIT=1 and TPF=3 ticks per pass (270 of
-294 passes in the harness; 2: 13, 4: 11) = 23.4 fps, machine speed.</p>
+compared. <em>Pace</em>: each pass ends with a retrace wait, so a fast
+enough CPU makes one pass per refresh; the player does that. At a
+virtual 200 MIPS the original makes 885 passes at 70.09/s and the port's
+pass equals 804 of 804 compared ones. (At 20 MIPS a pass takes 3 ticks.)
+<em>Not derived</em>: the number of ticks before the first pass (0 at
+200 MIPS, 1 at 20).</p>
 <h3 id="35-fx5-0x495c1---bump-mapped-ball">3.5 fx5 (0x495c1) -
 bump-mapped ball</h3>
 <p>A <strong>height-map bump mapping on a 160x100 grid</strong>, blitted
@@ -693,16 +697,19 @@ so each frame the screen moves 1/9th of the way (roughly) to the new
 random-shifted image: <strong>the static is the temporal low-pass of a
 randomly jittered picture</strong>.</li>
 </ol>
-<div class="sourceCode" id="cb6"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span>(<span class="kw">let</span> i<span class="op">=</span><span class="dv">0</span><span class="op">;</span>i<span class="op">&lt;</span><span class="dv">4800</span><span class="op">;</span>i<span class="op">++</span>){R[i]<span class="op">=</span>x<span class="op">;</span> x<span class="op">=</span>(x<span class="op">+</span>y)<span class="op">|</span><span class="dv">0</span><span class="op">;</span> y<span class="op">=</span>(y<span class="op">+</span>z)<span class="op">|</span><span class="dv">0</span><span class="op">;</span> z<span class="op">=</span><span class="fu">rol</span>(z<span class="op">,</span><span class="dv">2</span>)<span class="op">;</span> y<span class="op">=</span><span class="fu">rol</span>(y<span class="op">,</span><span class="dv">1</span>)<span class="op">;</span> x<span class="op">^=</span>z<span class="op">;</span> z<span class="op">^=</span>x}   <span class="co">// fx09.js step()</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span>(<span class="kw">let</span> i<span class="op">=</span><span class="dv">0</span><span class="op">;</span>i<span class="op">&lt;</span><span class="dv">4800</span><span class="op">;</span>i<span class="op">++</span>){R[i]<span class="op">=</span>x<span class="op">;</span> x<span class="op">=</span>(x<span class="op">+</span>y)<span class="op">|</span><span class="dv">0</span><span class="op">;</span> y<span class="op">=</span>(y<span class="op">+</span>z)<span class="op">|</span><span class="dv">0</span><span class="op">;</span> z<span class="op">=</span><span class="fu">rol</span>(z<span class="op">,</span><span class="dv">2</span>)<span class="op">;</span> y<span class="op">=</span><span class="fu">rol</span>(y<span class="op">,</span><span class="dv">1</span>)<span class="op">;</span> x<span class="op">^=</span>z<span class="op">;</span> z<span class="op">^=</span>x}   <span class="co">// fx09.js pass()</span></span></code></pre></div>
 <p>Fade 0x100 until order 30 row 0x30, then
 <code>0x100 - 16*(row-0x30)</code>; exit at order 31 or after 350
-frames. <em>Status</em>: 0 differing pixels on frames 0..347 (99 dumps;
-each compared with the port's frame n and n+1 because the emulator
-samples mid-frame, two plane passes; 0 unexplained). <strong>Frame rate
-not derived</strong>: the loop does one vsync wait per frame (&lt;= 70
-fps, CPU bound), the port uses 13 fps, chosen only so that 350 frames
-span about orders 26.5-31. <strong>Seek</strong>: stateful (image + VRAM
-+ LCG), replayed from frame 0 and cached (about 1 ms/frame).</p>
+frames. <em>Status</em>: 0 differing pixels and palettes on all 350
+passes (<code>tools/fx9check.mjs</code>). <strong>Speed</strong>: the
+loop waits for one retrace per pass, so on a fast PC the original
+dissolves the picture 70 times per second and is over in 5 s (350
+passes, 174.82 to 179.79 s at a virtual 200 MIPS). The player makes the
+noise and the VRAM blend at 70/s but dissolves at <strong>13 steps/s,
+our choice</strong>, so that the effect fills orders 26.5-31: the
+shifted image replaces the source only in every fifth or sixth pass
+(<code>pass(diffuse)</code>). <strong>Seek</strong>: stateful (image +
+VRAM + LCG), replayed from the last checkpoint (about 1 ms/pass).</p>
 <h3 id="39-fx10-0x4a62f---the-bump-mapped-warped-texture">3.9 fx10
 (0x4a62f) - the bump-mapped warped texture</h3>
 <p>chunk 19 (320x200, first 16 colours) is the <strong>height

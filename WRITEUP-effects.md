@@ -22,7 +22,7 @@ write, one snapshot per frame). "Exact" below means **0 differing pixels in pale
 | 4 | 0 differing pixels on 223 clean frames (the first 40 are skipped, see 4.5) | 0 bad on 273 frames | start-up tick (1) and ticks per pass (TPF=3): harness |
 | 5 | 0 differing pixels on all 1135 frames | 0 bad frames | first pass at tick 12; the harness took 2 ticks per pass, the player draws at every tick (the picture is a function of the tick) |
 | 6, 7, 12 | 0 differing pixels (about 120 frames each) | within one fade step (vsync phase unknown) | emulator vsync phase |
-| 9 | 0 differing, frames 0..347 of 350 | exact | frame rate (13 fps is a free choice), entry |
+| 9 | 0 differing on all 350 passes of the original's loop | exact | the dissolve speed (13 steps/s is our choice), entry |
 | 10 | 0 differing on 1400 frames | within +0..5 ticks on 1394 of 1400 | entry (order 31 row 0) and frame rate (the player: every 70 Hz tick) |
 | 11 | 0 differing on 76 frames, palette too | static | `n` -> time mapping (entry = start of order 35) |
 
@@ -133,7 +133,7 @@ the displacement is separable (`D[y*320+x] = T[V[y] + H[x]]`, port `tables()`), 
 back to the original, and the VRAM byte is `((T>>2) & 15) | chunk15 << 4` (asm 4). The palette is a **16x16 construction**: `out[o*16+i] = ((P2[i]*F>>8)*9 + P1[o]*6)>>3 (<=63) * F>>8`, `o` = the chunk-15 pixel (high nibble), `i` = the feedback level (low nibble), so the feedback buffer
 is *only* a brightness ramp on top of a 16-colour picture. Fade +8/tick in order 15, -8/tick from order 16 row 0x30.
 *Status*: pixels exact on 223 compared frames, palette on 273, ISR counters on 1180 snapshots. The feedback error decays by 3/4 per frame, so a seek **replays from the first frame** (stateful, cached, 0.3-2 ms/frame); the oracle run needed `NOIRQ` over the table build (ticks injected inside it mixed two states), which is why the first 40 frames are not compared.
-*Not derived*: NINIT=1 and TPF=3 ticks per pass (270 of 294 passes in the harness; 2: 13, 4: 11) = 23.4 fps, machine speed.
+*Pace*: each pass ends with a retrace wait, so a fast enough CPU makes one pass per refresh; the player does that. At a virtual 200 MIPS the original makes 885 passes at 70.09/s and the port's pass equals 804 of 804 compared ones. (At 20 MIPS a pass takes 3 ticks.) *Not derived*: the number of ticks before the first pass (0 at 200 MIPS, 1 at 20).
 
 ### 3.5 fx5 (0x495c1) - bump-mapped ball
 A **height-map bump mapping on a 160x100 grid**, blitted as 2x2 quincunx blocks to mode 13h. Setup (`0x4968e..0x497d5`, once):
@@ -178,10 +178,10 @@ A 320x400 unchained mode shows **160x120 "pixels" of three bytes**: each pixel i
 3. the VRAM byte is combined with the new pixel in place: `vram = B[old - 0x40*l] + A[img] + 0x40*l` (asm 6). `A = floor(j/8)`, `B = ~0.9*k` are static ramps, so each frame the screen moves 1/9th of the way (roughly) to the new random-shifted image: **the static is the temporal low-pass of a randomly jittered picture**.
 
 ```js
-for(let i=0;i<4800;i++){R[i]=x; x=(x+y)|0; y=(y+z)|0; z=rol(z,2); y=rol(y,1); x^=z; z^=x}   // fx09.js step()
+for(let i=0;i<4800;i++){R[i]=x; x=(x+y)|0; y=(y+z)|0; z=rol(z,2); y=rol(y,1); x^=z; z^=x}   // fx09.js pass()
 ```
 Fade 0x100 until order 30 row 0x30, then `0x100 - 16*(row-0x30)`; exit at order 31 or after 350 frames.
-*Status*: 0 differing pixels on frames 0..347 (99 dumps; each compared with the port's frame n and n+1 because the emulator samples mid-frame, two plane passes; 0 unexplained). **Frame rate not derived**: the loop does one vsync wait per frame (<= 70 fps, CPU bound), the port uses 13 fps, chosen only so that 350 frames span about orders 26.5-31. **Seek**: stateful (image + VRAM + LCG), replayed from frame 0 and cached (about 1 ms/frame).
+*Status*: 0 differing pixels and palettes on all 350 passes (`tools/fx9check.mjs`). **Speed**: the loop waits for one retrace per pass, so on a fast PC the original dissolves the picture 70 times per second and is over in 5 s (350 passes, 174.82 to 179.79 s at a virtual 200 MIPS). The player makes the noise and the VRAM blend at 70/s but dissolves at **13 steps/s, our choice**, so that the effect fills orders 26.5-31: the shifted image replaces the source only in every fifth or sixth pass (`pass(diffuse)`). **Seek**: stateful (image + VRAM + LCG), replayed from the last checkpoint (about 1 ms/pass).
 
 ### 3.9 fx10 (0x4a62f) - the bump-mapped warped texture
 chunk 19 (320x200, first 16 colours) is the **height field**. Eight counters (`0x6b34c..`, +4 per tick from `0,1024,2048,3072,1024,2048,3072,0`) move **four sampling windows** on sine paths

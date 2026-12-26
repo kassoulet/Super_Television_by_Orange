@@ -25,7 +25,10 @@ console.log('frames',N,'pixel frames compared',chk,'exact',exact,'bad frames',ba
 const cnt=(S,r,t)=>S.a===r[t+'_5f4c0']&&S.b===r[t+'_5f4c4']&&S.c===r[t+'_5f4c8']&&S.d===r[t+'_5f4cc']&&S.e===r[t+'_5f4a4']&&S.s817===r[t+'_5f817']&&(S.n===0||S.amp===r[t+'_5f4a0']);
 let S=newS(),N0=-1;for(let n=0;n<5000&&N0<0;n++){if(cnt(S,rec[0],'p'))N0=n;isrStep(S,rec[0].order,rec[0].row)}
 console.log('ticks before the first sample (harness start-up, NINIT)',N0);
-S=newS();let n=0,bc=0,bf=0;const adv=(irq,r)=>{const tgt=irq-rec[0].p_irqs+N0;while(n<tgt){isrStep(S,r.order,r.row);n++}};
+S=newS();let n=0,bc=0,bf=0;
+// optional argv[3] = tools/irqlog2bin.py of the run's IRQLOG: order/row at each tick instead of those sampled with the frame
+const LG=process.argv[3]?new Map((()=>{const b=fs.readFileSync(process.argv[3]),a=new Int32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length)),w=4,o=[];for(let i=0;i<a.length;i+=w)o.push([a[i],[a[i+1],a[i+2]]]);return o})()):null;
+const adv=(irq,r)=>{const tgt=irq-rec[0].p_irqs+N0;while(n<tgt){const q=LG&&LG.get(rec[0].p_irqs-N0+n+1)||[r.order,r.row];isrStep(S,q[0],q[1]);n++}};
 for(const r of rec)for(const t of ['p','q','s','r']){adv(r[t+'_irqs'],r);if(!cnt(S,r,t))bc++;if(S.fade!==r[t+'_60698'])bf++}
 console.log('ISR model: wrong tick counters / amplitude in',bc,'and fade in',bf,'of',4*N,'snapshots');
-let md=0;rec.forEach((r,k)=>{md=Math.max(md,Math.abs(r.p_irqs-rec[0].p_irqs-3*k))});console.log('frame pace: max tick deviation vs the port model (TPF=3 ticks per pass)',md);
+const dt={};rec.slice(1).forEach((r,k)=>{const d=r.p_irqs-rec[k].p_irqs;dt[d]=(dt[d]||0)+1});console.log('ticks per pass (ticks: passes)',JSON.stringify(dt));
