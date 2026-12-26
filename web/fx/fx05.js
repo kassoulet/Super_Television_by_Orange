@@ -7,7 +7,7 @@
 import {pos,at} from './timeline.js';
 import {to8,VSYNC} from './common.js';
 export const TICK_HZ=1193182/17045;
-export const NINIT=11, RESET=12, TPF=2, XT=[[0,0,0],[0,0,0]];   // harness-measured (tools/fx5check.mjs; tick 12 = first sample, [0x60ffe] reset to 4 there), UNRESOLVED on real hardware (see re/NOTES.md); XT = bytes after the 64K blocks, XT[pass&1]
+export const NINIT=11, RESET=12, TPF=1, XT=[[0,0,0],[0,0,0]];   // TPF = 1: a picture at every 70 Hz refresh, the original's native rate (the harness took 2 ticks per pass; the picture is a function of the tick, so only the number of pictures changes). NINIT, RESET, XT harness-measured (tools/fx5check.mjs; tick 12 = first sample, [0x60ffe] reset to 4 there), UNRESOLVED on real hardware (see re/NOTES.md); XT = bytes after the 64K blocks, XT[pass&1]
 let TB,PAR,W5,I10,T11,I17,OV,PAL,D;
 export async function init(assets){
   const get=async(n,u)=>new Uint8Array(assets?assets[n]:await (await fetch('assets/'+u)).arrayBuffer());
@@ -56,7 +56,7 @@ export const overlay=()=>OV;
 let te;
 export const entry=()=>(te??=at(17,0));
 export function stateAt(n){const S=newS();for(let j=1;j<=n;j++){const p=pos(entry()+j/TICK_HZ);isrStep(S,p.order,p.row);if(j===RESET)S.f0e=4}return S}
-// pass k starts at tick NINIT+k*TPF (harness: first pass at tick 12, then 2 ticks per pass with a drift of -1 tick per ~400 passes: 871 of 879 passes take 2). The loop ends after the pass that is running when order 21 starts (0x4996f); it spins to row 2 (screen and palette unchanged), then the overlay and 256 fade frames, one per vsync (0x49a55)
+// pass k starts at tick NINIT+k*TPF, one per tick (harness: first pass at tick 12, then 2 ticks per pass with a drift of -1 tick per ~400 passes: 871 of 879 passes take 2). The loop ends after the pass that is running when order 21 starts (0x4996f); it spins to row 2 (screen and palette unchanged), then the overlay and 256 fade frames, one per vsync (0x49a55)
 export function render(t,ctx){
   const t0=entry(),tf=at(21,2),KL=Math.ceil(((at(21,0)-t0)*TICK_HZ-NINIT)/TPF)-1,V=ctx.idx,B=new Uint8Array(16000); V.fill(0);
   const k=Math.min(Math.floor(((t-t0)*TICK_HZ-NINIT)/TPF),KL); if(k<0){ctx.pal.fill(0);return false}

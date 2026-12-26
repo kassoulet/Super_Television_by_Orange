@@ -7,6 +7,9 @@
   <title>SUPER TELEVISION (Orange, Aug 1996) - effects, timing and what
 is exact</title>
   <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
     div.columns{display: flex; gap: min(4vw, 1.5em);}
@@ -251,8 +254,8 @@ see 4.5)</td>
 <td>5</td>
 <td>0 differing pixels on all 1135 frames</td>
 <td>0 bad frames</td>
-<td>ticks per pass (2, first pass at tick 12): about 60 % of frames are
-exact end to end</td>
+<td>first pass at tick 12; the harness took 2 ticks per pass, the player
+draws at every tick (the picture is a function of the tick)</td>
 </tr>
 <tr>
 <td>6, 7, 12</td>
@@ -270,7 +273,8 @@ exact end to end</td>
 <td>10</td>
 <td>0 differing on 1400 frames</td>
 <td>within +0..5 ticks on 1394 of 1400</td>
-<td>entry (order 31 row 0) and frame rate (35 fps, free choice)</td>
+<td>entry (order 31 row 0) and frame rate (the player: every 70 Hz
+tick)</td>
 </tr>
 <tr>
 <td>11</td>
@@ -727,9 +731,9 @@ frames k-1 and k only (<code>render</code> draws both). <em>Status</em>:
 others, fade-in near order 29, are 3-5 ticks ahead). <em>Not
 derived</em>: the entry (the port uses order 31 row 0; in the golden run
 fx9 hit its 350 frame cap and fx10 started at 189.8 s) and the frame
-rate (35 fps free choice). Outside the picture (<code>s+G</code> out of
-range) the original reads zeroed heap: the port uses 0, "to be
-confirmed". <strong>Seek</strong>: 2 frames.</p>
+rate (the player: every 70 Hz tick). Outside the picture
+(<code>s+G</code> out of range) the original reads zeroed heap: the port
+uses 0, "to be confirmed". <strong>Seek</strong>: 2 frames.</p>
 <h3 id="310-fx11-0x47d60---sepia--text-strip">3.10 fx11 (0x47d60) -
 sepia + text strip</h3>
 <p>chunk 20 (picture, its own palette, no fade) with chunk 27 (a 320x600

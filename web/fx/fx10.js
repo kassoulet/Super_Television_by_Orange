@@ -3,10 +3,10 @@
 // differences of HB at +-4 rows / +-4 columns) offsets a lookup in chunk 20 (4 bit, <<4); 160x90 source pixels become 2x2 blocks at y=10 and each frame writes only one diagonal of the
 // blocks (frame parity), so the picture is f(frame k, frame k-1). Palette[16*r+c] = (pal20[r]*pal19[c]>>4)*fade>>8 clamped to 63 (r, c = first 16 colours of chunks 20 and 19); fade (0x6bc9d) +1 per tick up to 256 then -1 per tick from order 34 row 34.
 // Only the 2 last frames matter (every pixel is rewritten every 2 frames), so render(t) draws frames k-1 and k. UNRESOLVED (not derivable from the code): the entry time (the previous effect leaves at order 31 or after 350 frames, machine dependent) and the frame rate
-// (CPU bound, 1 frame per >=1 vsync): the port uses entry=at(31,0) and FPS=35.
+// (CPU bound, 1 frame per >=1 vsync): the port uses entry=at(31,0) and one frame per 70 Hz refresh, the original's native rate; the counters follow the ticks, so the speed does not depend on it.
 import {at} from './timeline.js';
 import {to8} from './common.js';
-export const FPS=35, TICK_HZ=1193182/17045, ENTER=[31,0];
+export const TICK_HZ=1193182/17045, ENTER=[31,0];
 let SIN,T19,T20,P19,P20;
 export async function init(assets){
   const get=async(n,u)=>new Uint8Array(assets?assets[n]:await (await fetch('assets/'+u)).arrayBuffer());
@@ -31,7 +31,7 @@ export function palette(st,ctx){for(let r=0;r<16;r++)for(let c=0;c<16;c++)for(le
 function fadeAt(N,te){let f=0;const tf=at(34,34);for(let k=1;k<=N;k++){if(f!==256)f++;if(te+k/TICK_HZ>=tf&&f>=2)f-=2}return f}
 export function render(t,ctx){
   const te=at(...ENTER); if(t<te)return false;
-  const k=Math.floor((t-te)*FPS), N=j=>Math.floor(j/FPS*TICK_HZ), vram=new Uint8Array(64000);
-  if(k>0)draw({n:N(k-1)},vram,(k-1)&1);   // the other diagonal comes from the previous frame
-  draw({n:N(k)},vram,k&1);
-  ctx.idx.set(vram); palette({fade:fadeAt(N(k),te)},ctx); return true}
+  const k=Math.floor((t-te)*TICK_HZ), vram=new Uint8Array(64000);
+  if(k>0)draw({n:k-1},vram,(k-1)&1);   // the other diagonal comes from the previous frame
+  draw({n:k},vram,k&1);
+  ctx.idx.set(vram); palette({fade:fadeAt(k,te)},ctx); return true}

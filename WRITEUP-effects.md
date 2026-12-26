@@ -20,10 +20,10 @@ write, one snapshot per frame). "Exact" below means **0 differing pixels in pale
 | 2 | 0 differing pixels, 0 differing palette bytes on 222 frames (given its state) | exact | the t -> tick mapping (entry = exit of fx1, machine dependent), +-1 tick |
 | 3, 8 | 0 differing pixels (fx3 875 frames, fx8 852) | exact on frames without a tick during the pass | NINIT (fx3 8), EXIT (fx8 8): harness measurements |
 | 4 | 0 differing pixels on 223 clean frames (the first 40 are skipped, see 4.5) | 0 bad on 273 frames | start-up tick (1) and ticks per pass (TPF=3): harness |
-| 5 | 0 differing pixels on all 1135 frames | 0 bad frames | ticks per pass (2, first pass at tick 12): about 60 % of frames are exact end to end |
+| 5 | 0 differing pixels on all 1135 frames | 0 bad frames | first pass at tick 12; the harness took 2 ticks per pass, the player draws at every tick (the picture is a function of the tick) |
 | 6, 7, 12 | 0 differing pixels (about 120 frames each) | within one fade step (vsync phase unknown) | emulator vsync phase |
 | 9 | 0 differing, frames 0..347 of 350 | exact | frame rate (13 fps is a free choice), entry |
-| 10 | 0 differing on 1400 frames | within +0..5 ticks on 1394 of 1400 | entry (order 31 row 0) and frame rate (35 fps, free choice) |
+| 10 | 0 differing on 1400 frames | within +0..5 ticks on 1394 of 1400 | entry (order 31 row 0) and frame rate (the player: every 70 Hz tick) |
 | 11 | 0 differing on 76 frames, palette too | static | `n` -> time mapping (entry = start of order 35) |
 
 Clock facts that apply to all of them (`re/NOTES.md`, "Original player clock"): the effects pace on **vsync** (port 0x3da) and on a **70.0027 Hz PIT tick**
@@ -189,7 +189,7 @@ chunk 19 (320x200, first 16 colours) is the **height field**. Eight counters (`0
 The **gradient** of HB gives the bump (asm 5): `G = -(5*64*(HB[i+640]-HB[i-640])) - (HB[i+4]-HB[i-4])` as signed bytes, i.e. `-dy*320 - dx` = a **displacement into chunk 20** (a second picture, 4 bit, `<<4`), so the second texture is seen *refracted by the slope* of the first. Pixel = `HB | chunk20[s+G]`: low nibble the height, high nibble the refracted picture.
 The palette is the 16x16 product `(pal20[r]*pal19[c]) >> 4` scaled by the fade (+1/tick up to 256, -1... per tick from order 34 row 34), so the two nibbles multiply as colours.
 160x90 source pixels become 2x2 blocks at y=10; **each frame only writes one diagonal of the blocks** (frame parity), so the visible picture is a function of frames k-1 and k only (`render` draws both).
-*Status*: 0 differing pixels on 1400 frames; palette matches within +0..5 ticks on 1394 frames (the oracle reads the palette after the render; the 6 others, fade-in near order 29, are 3-5 ticks ahead). *Not derived*: the entry (the port uses order 31 row 0; in the golden run fx9 hit its 350 frame cap and fx10 started at 189.8 s) and the frame rate (35 fps free choice). Outside the picture (`s+G` out of range) the original reads zeroed heap: the port uses 0, "to be confirmed". **Seek**: 2 frames.
+*Status*: 0 differing pixels on 1400 frames; palette matches within +0..5 ticks on 1394 frames (the oracle reads the palette after the render; the 6 others, fade-in near order 29, are 3-5 ticks ahead). *Not derived*: the entry (the port uses order 31 row 0; in the golden run fx9 hit its 350 frame cap and fx10 started at 189.8 s) and the frame rate (the player: every 70 Hz tick). Outside the picture (`s+G` out of range) the original reads zeroed heap: the port uses 0, "to be confirmed". **Seek**: 2 frames.
 
 ### 3.10 fx11 (0x47d60) - sepia + text strip
 chunk 20 (picture, its own palette, no fade) with chunk 27 (a 320x600 text strip) over it. Every frame copies 64000 pixels: the strip pixel at offset `(n>>1)*320 + i` if non zero, else the picture pixel (asm 12): a **scroll of one line every two ticks**, 35 lines/s. `n` = `[0x5f498]`, +1 per tick of the ISR installed at entry; no cap in the original (past the strip's end it reads zeroed heap, port: 0, to be confirmed). The loop ends at order 37 (`cmp [0x44505],0x25`).
