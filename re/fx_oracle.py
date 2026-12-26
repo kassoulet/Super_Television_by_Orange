@@ -13,9 +13,10 @@ from emu import *
 from emu import warp,vt,pit
 from PIL import Image
 out=sys.argv[1]; IPS=float(sys.argv[2]) if len(sys.argv)>2 else 1e6
+IPSFX={int(x.split(':')[0]):float(x.split(':')[1]) for x in os.environ['IPSFX'].split(',')} if os.environ.get('IPSFX') else {}   # IPSFX=effect:ips,... = another virtual CPU speed from the entry of that effect (e.g. 4:2e8: fast enough for one loop pass per retrace)
 EVERY=float(sys.argv[3]) if len(sys.argv)>3 else 5; TMAX=float(sys.argv[4]) if len(sys.argv)>4 else 260
 os.makedirs(out,exist_ok=True)
-rows=json.load(open('/home/gautier/SynologyDrive/code/current/demoports/stv/re/s3mtime.json'))['rows']; TS=[r[3] for r in rows]
+rows=json.load(open(HERE+'/s3mtime.json'))['rows']; TS=[r[3] for r in rows]
 mu.hook_add(UC_HOOK_CODE,lambda uc,a,sz,_:mu.mem_write(0x4dacc,b'\0\0\0\0'),begin=0x1c2b8,end=0x1c2b8)
 CALLS=[0x1c2f9,0x1c31c,0x1c33f,0x1c362,0x1c385,0x1c3a8,0x1c3ba,0x1c3cc,0x1c3ef,0x1c3fd,0x1c41c,0x1c43b,0x1c449]
 ENTRYF={}
@@ -61,14 +62,14 @@ DUMPEVERY=float(os.environ.get('DUMPEVERY','0')); DUMPDIR=os.environ.get('DUMPDI
 NOIRQ=[tuple(int(y,16) for y in x.split('-')) for x in os.environ['NOIRQ'].split(',')] if os.environ.get('NOIRQ') else None   # NOIRQ=lo-hi[,lo-hi...]
 PROBES=[int(x,16) for x in os.environ.get('PROBES','5f48b').split(',')]
 if DUMPEVERY: os.makedirs(DUMPDIR,exist_ok=True)
-irqlog=[]; CH=20000; ninstr=0; inside=[False]; nextirq=0.0; irqs=0; iret_hooks=set(); nshot=0; nprobe=0; best=[-1,None,0,0,0]; lastfx=-1
+irqlog=[]; CH=20000; ninstr=0; tcpu=0.0; inside=[False]; nextirq=0.0; irqs=0; iret_hooks=set(); nshot=0; nprobe=0; best=[-1,None,0,0,0]; lastfx=-1
 def pitperiod():
     v=[x for x in pit if not isinstance(x,tuple)]
     d=(v[-2]|(v[-1]<<8)) if len(v)>=2 else 0
     return (d or 65536)/1193182.0
 def iret_hook(uc,a,sz,_): inside[0]=False
 while not emu.exited[0]:
-    vt[0]=ninstr/IPS; T=vt[0]+warp[0]; clk[0]=int(T*1e6)
+    vt[0]=tcpu; T=vt[0]+warp[0]; clk[0]=int(T*1e6)
     if t0[0] is not None:
         mt=T-t0[0]; k=max(0,bisect.bisect_right(TS,mt)-1); o,p,r,_=rows[k]
         mu.mem_write(0x44504,bytes([r])+struct.pack('<HH',o,p))
@@ -98,7 +99,7 @@ while not emu.exited[0]:
         if nextirq<T: nextirq=T+pitperiod()
     try: mu.emu_start(ireg('EIP') if ninstr else ENTRY,0,count=CH)
     except UcError as e: P('ERR',e,hex(ireg('EIP'))); break
-    ninstr+=CH
+    ninstr+=CH; tcpu+=CH/IPSFX.get(cur[0],IPS)
 P('end irqs',irqs)
 if os.environ.get('IRQLOG'): np.save(os.environ['IRQLOG'],np.array(irqlog,dtype=np.int32))
 P('assets (chunk,dest) per effect',{k:[(a,hex(d)) for a,d in v] for k,v in assets.items()})
