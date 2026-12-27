@@ -1,4 +1,16 @@
 # stv - "Super Television" (Orange, Aug 1996)
+
+<!-- screenshots -->
+<p align="center">
+<a href="https://kassoulet.github.io/Super_Television_by_Orange/"><img src="figures/screenshots/1.webp" width="24%" alt="Screenshot 1"></a>
+<a href="https://kassoulet.github.io/Super_Television_by_Orange/"><img src="figures/screenshots/2.webp" width="24%" alt="Screenshot 2"></a>
+<a href="https://kassoulet.github.io/Super_Television_by_Orange/"><img src="figures/screenshots/3.webp" width="24%" alt="Screenshot 3"></a>
+<a href="https://kassoulet.github.io/Super_Television_by_Orange/"><img src="figures/screenshots/4.webp" width="24%" alt="Screenshot 4"></a>
+</p>
+
+Pictures of the web port. [Play it in the browser](https://kassoulet.github.io/Super_Television_by_Orange/).
+<!-- /screenshots -->
+
 Port status: **phase 3: all 13 effects (0-12) ported to JS (web/fx/); fx0 (web/fx/fx00.js, 8 scenes, orders 0-9): pixels 0 differing in 2822 of 2824 oracle frames, 0 in all 1922 frames without an ISR tick between passes (palette too); the 2 other frames are a music row/order change inside one render (the render reads the live row, the harness updates it per 20000-instruction chunk; frame 1453 unexplained); palette +-1 on 389 frames with a tick between passes UNRESOLVED (re/NOTES.md 'fx0 session 9'); the others bit-exact on the indexed frame against the Unicorn run (0 differing pixels; fx9 all 350 passes, with a dissolve step in every pass; fx2 checked per frame given its state (A,B,C,off,fade), fx10 (1400 frames) and fx11 (76 frames) checked per frame given their tick counts from the oracle: 0 differing pixels; the t->tick mapping of fx2/10/11 is NOT derived, see UNRESOLVED), palette fades within one fade step (emulator vsync phase unknown).  All 13 effects are ported (UI test: every effect renders, seek is deterministic). fx5 (bump ball, 0x495c1): 0 differing pixels and 0 palette frames wrong on all 1135 oracle frames (879 ball + 256 fade; the setup tables are checked through every pixel; the bytes after the 64K blur blocks are 0 in the harness, UNRESOLVED on real hardware), ISR counters exact; its tick-per-pass count (2, first pass at tick 12, drift -1 tick per ~400 passes) is a harness measurement, so about 60% of frames are exact end to end. fx3, fx4, fx8 checked against the oracle: 0 differing pixels (fx3 875 frames, fx8 852, fx4 223 clean frames), palette and ISR counters exact; entry/pace/carried tick counts (fx3 NINIT 8, fx8 EXIT 8; fx4: 0 start-up ticks at a virtual 200 MIPS) are harness measurements, UNRESOLVED on real hardware (see re/NOTES.md); the player shows a placeholder there.** Own `.git` here; originals untouched.
 Files: demo.exe (PMODE/W 1.20 + Watcom C), data.dat (29 chunks, extracted to re/assets), makako.s3m (251 s). Original wants GUS/SB.
 Done: entry/main loop, S3M sync mechanism (effects key on the module ORDER/row), Unicorn harness that runs the whole demo (13 effects) without a sound card and produces reference frames (re/golden/, contact.png), effect list with timings + order/row in re/NOTES.md.
