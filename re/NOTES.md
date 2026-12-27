@@ -162,3 +162,5 @@ Kept the S3M timeline model (re/s3mtime.py, handles Axx/Txx/Zxx-free timing): 25
 - Before: module sent with set_position_seconds (lands on the next row), the player only corrected more than 250 ms. Old/new, music minus picture in ms: start -160.6 / +3.9, 9 jumps +5.0 to +193.0 / -0.4 to +2.6, after a pause +7.6 / +6.1, after 20 s +38.6 / +3.3 (`node tools/musictest.mjs`).
 - Now `web/playclock.js`: the audio clock smoothed (Firefox moves it in 10.7/21.3 ms steps; the first readings are averaged, a new context's clock is waited for), module placed by `setPosAt {pos, at}`, placed again if it is ever more than 30 ms off.
 - In an uninterrupted render the module's rows stay within one 2.7 ms block of libopenmpt's row table, so there is no drift to correct.
+
+x87 control word (audit of 2026-12-27): no effect on the pictures. No x87 instruction was executed in a harness run of 0-260 s.
