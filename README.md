@@ -19,6 +19,21 @@ Optional CRT shader (button or `C`, off by default so the plain canvas stays the
 
 Harness clock: with the exact per-tick music row (re/fx_oracle.py IRQLOG, tools/irqlog2bin.py) the flash/fade values of fx3, fx5, fx8 match the oracle on every snapshot (0 wrong); the earlier 'music-driven mismatches' were a checker artifact. Original music clock (derived from 0x3d980/0x3dde9, re/NOTES.md 'Original player clock'): the original is sound-card driven, tick = ((rate<<8)*5/tempo)>>1 samples with 8.8 carry, i.e. 2.5/tempo s; this equals the S3M walker model within 0.7 ms on all 2400 rows at any mixing rate. libopenmpt truncates samples per tick and runs up to 0.1375 s ahead at the end (0.55 per mille, <= 22 ms inside a 40 s effect); the timeline stays on libopenmpt times so visuals stay locked to the rows of the audio actually played. The phase between the 70 Hz PIT (effect ISRs) and the sound-card clock is machine dependent: fx3 NINIT, fx8 EXIT, fx4 NINIT and the entries stay harness measurements (UNRESOLVED, not derivable).
 
+## Music and picture
+
+libopenmpt goes to the next row when it is sent to a time, so after a jump the music was ahead of the picture by up to a row, and the player only corrected more than 250 ms. Now the picture's time comes from the audio clock without its steps (`web/playclock.js`), and the module starts at the picture's time to the sample (`setPosAt`, added to `web/vendor/chiptune3.worklet.js`).
+
+| music minus picture, ms (Firefox, 48 kHz, 2026-12-27) | before | now |
+|---|---|---|
+| played from the start | -160.6 | -0.2 |
+| after 9 jumps | +5.0 to +193.0 | -0.1 to +2.2 |
+| after a pause | +7.6 | +1.2 |
+| after 20 s of playing | +38.6 | +2.5 |
+
+Measured with `node tools/musictest.mjs` (headless, muted): the samples the player really puts out are recorded in the page, found again in an uninterrupted rendering of the module, and compared with the picture's time at every refresh; one run each. It fails on the old player (`WEB=DIR` serves another copy). The pictures at the 9 jump times are the same as before (`--pictures`). Not checked: the delay of the sound card and the screen, 44.1 kHz, Chrome, the sound by ear.
+
+New pictures per second in Firefox at 60 refreshes per second: 51.0 before, 50.3 now.
+
 ## Write-ups on the site
 
 The write-ups are published as HTML next to the player (`web/writeups/`, generated from `WRITEUP-*.md` and the referenced `figures/`; needs pandoc). After editing a write-up, regenerate with:

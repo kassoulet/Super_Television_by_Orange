@@ -3,15 +3,17 @@
 //   ctx = {fb: Uint8Array(128000) palette indices (first 320*ctx.h used; ctx.h = 200 unless the effect sets 400), pal: Uint8Array(768) RGB 8-bit (0..255; scale 6-bit VGA values *255/63 yourself),
 //          order, row (S3M position, from libopenmpt), t (music seconds, absolute)}. render fills ctx.fb and ctx.pal in place.
 import { FX, DUR, fxAt, fmt, displaySize } from './timetable.js';
+import { PlayClock } from './playclock.js';
 const $ = id => document.getElementById(id);
 const cvs = $('c'), g = cvs.getContext('2d');
 let img = g.createImageData(320, 200), px = new Uint32Array(img.data.buffer);
 const fbuf = new Uint8Array(128000);   // 320x200, or 320x400 for effects that set ctx.h = 400 (always shown 4:3)   // effects write ctx.idx (the ported fx modules' name); ctx.fb is the same array
 const ctx = { fb: fbuf, idx: fbuf, pal: new Uint8Array(768), order: 0, row: 0, t: 0, h: 200 };
 const mods = [];   // per effect: module | null (missing) | undefined (not tried)
-let playing = false, started = false, tBase = 0, wall0 = 0, cp = null, ac = null, muted = false, drag = false;
+let playing = false, started = false, cp = null, ac = null, muted = false, drag = false;
 const now = () => performance.now() / 1000;
-const cur = () => playing ? Math.min(DUR, tBase + (now() - wall0)) : tBase;
+const clock = new PlayClock();         // tied to the audio clock; the module is put where the picture is, to the sample
+const cur = () => Math.min(DUR, clock.read());
 
 const loading = [];   // per effect: in-flight load promise (one import+init per effect, shared by all callers)
 function load(i) {
@@ -39,9 +41,9 @@ async function initAudio() {
   cp.gain.connect(ac.destination);
   await new Promise(r => cp.onInitialized(r));
   const buf = await (await fetch('makako.s3m')).arrayBuffer();
-  cp.onProgress(m => { if (playing && Math.abs(m.pos - cur()) > 0.25) { tBase = m.pos; wall0 = now(); } });
-  cp.onEnded(() => { playing = false; tBase = DUR; sync(); });
-  cp.play(buf);
+  cp.onEnded(() => { if (!playing) return; playing = false; clock.stop(); clock.seek(DUR); sync(); });
+  cp.play(buf); cp.pause();              // silent until clock.start()
+  clock.attach(ac, cp); await clock.wake();
 }
 function layout() {
   const fs = !!document.fullscreenElement, W = innerWidth, H = innerHeight;
@@ -64,14 +66,14 @@ $('crtb').onclick = () => setCrt($('crt').hidden);
 if (new URLSearchParams(location.search).has('crt')) setCrt(true);
 const sync = () => { $('pp').textContent = playing ? 'Pause' : 'Play'; };
 async function play() {
-  if (!ready) return;
-  if (!started) { started = true; $('go').remove(); await initAudio().catch(e => console.error(e)); tBase = 0; }
-  else if (cp) cp.unpause();
-  if (tBase >= DUR - 0.05) seek(0);
-  playing = true; wall0 = now(); ac && ac.resume(); sync();
+  if (!ready || playing) return;
+  if (!started) { started = true; $('go').remove(); await initAudio().catch(e => console.error(e)); }   // keeps a seek made before the first Play
+  if (playing) return clock.start();     // pressed twice while the sound was starting
+  if (cur() >= DUR - 0.05) seek(0);
+  playing = true; clock.start(); ac && ac.resume(); sync();
 }
-function pause() { if (!playing) return; tBase = cur(); playing = false; cp && cp.pause(); sync(); }
-function seek(t) { t = Math.max(0, Math.min(DUR - 0.01, t)); tBase = t; wall0 = now(); cp && cp.setPos(t); draw(t); }
+function pause() { if (!playing) return; playing = false; clock.stop(); clock.seek(cur()); sync(); }
+function seek(t) { t = Math.max(0, Math.min(DUR - 0.01, t)); clock.seek(t); draw(t); }
 const toggle = () => playing ? pause() : play();
 $('pp').onclick = toggle; $('go').onclick = () => play();
 $('b10').onclick = () => seek(cur() - 10); $('f10').onclick = () => seek(cur() + 10);
