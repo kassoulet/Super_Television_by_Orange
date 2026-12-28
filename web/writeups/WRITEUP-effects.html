@@ -468,8 +468,8 @@ which is how the entry of fx1 is computed (59.68 s). <em>Status</em>:
 the ISR is ported 1:1 (<code>isrStep</code>, variables named by the low
 digits of their addresses); render exact (see 0).
 <strong>Stateful</strong>: noise buffer + PRNG + the texture clears, so
-<code>render(t)</code> replays from pass 0 with a checkpoint every 64
-passes (about 0.8 s the first time, 15-50 ms per seek). <em>Not
+<code>render(t)</code> runs again from pass 0 after a jump, but draws
+only the pass it needs (at most 21 ms in node). <em>Not
 derived</em>: NINIT (15 ticks before the loop), the pace (one pass per
 70.0866 Hz vsync is assumed to fit), palette +-1 on ticked frames.</p>
 <h3 id="31-fx1-0x4705f---the-eye-disc">3.1 fx1 (0x4705f) - the "eye"

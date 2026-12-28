@@ -164,3 +164,9 @@ Kept the S3M timeline model (re/s3mtime.py, handles Axx/Txx/Zxx-free timing): 25
 - In an uninterrupted render the module's rows stay within one 2.7 ms block of libopenmpt's row table, so there is no drift to correct.
 
 x87 control word (audit of 2026-12-27): no effect on the pictures. No x87 instruction was executed in a harness run of 0-260 s.
+
+## Jumps in effect 0 (2026-12-28)
+- fx0 drew every pass on the way to the wanted one: 1037 ms to its middle, 2028 ms to its end in node; Firefox, page just loaded, 2.6 s to 0:50, 3.1 s to 0:59.
+- What a pass leaves for the next: S, the noise buffer N with its generator, the texture buffers. The three pages are written completely by each pass that draws them. `pass(..., seen=false)` does only that part; the last pass of the loop (bec=0, fc8=0xff80) is always drawn, it stays on the screen.
+- Checkpoints (one per 64 passes, 450 KB each, 65 of them) removed: running again from pass 0 takes at most 21 ms.
+- `node tools/fx0seek.mjs OLD/web`: 4190 pictures equal to the old version's, 300 jumps 0 differing. Firefox: 57 ms to 0:50 and 0:59 on a page just loaded (load 1.8). `tools/musictest.mjs --short` passed. `tools/uitest.mjs` needs Chrome, not run; fx0check needs the emulator's dumps, not run.

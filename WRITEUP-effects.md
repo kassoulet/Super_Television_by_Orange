@@ -83,7 +83,7 @@ N[i]=((eax&0x3f)+N[i]*3)>>2;eax=(eax+0x9d)|0;eax=(eax<<11)|(eax>>>21);eax^=0x9d;
 The palette brightness of orders 5-7 is modulated by `(SIN[b94]>>4)+0x100`. The loop ends after the pass where `[0x4dbec]==0 && [0x4dfc8]==0xff80`: derived from the
 ISR (it takes **115 ticks** after order 8 starts), which is how the entry of fx1 is computed (59.68 s).
 *Status*: the ISR is ported 1:1 (`isrStep`, variables named by the low digits of their addresses); render exact (see 0). **Stateful**: noise buffer + PRNG + the
-texture clears, so `render(t)` replays from pass 0 with a checkpoint every 64 passes (about 0.8 s the first time, 15-50 ms per seek).
+texture clears, so `render(t)` runs again from pass 0 after a jump, but draws only the pass it needs (at most 21 ms in node).
 *Not derived*: NINIT (15 ticks before the loop), the pace (one pass per 70.0866 Hz vsync is assumed to fit), palette +-1 on ticked frames.
 
 ### 3.1 fx1 (0x4705f) - the "eye" disc

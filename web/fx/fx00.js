@@ -101,11 +101,12 @@ function cell(P,e,c0,c1,c2,c3){   // 0x4679a
     for(const p of [1,3]){const V=P[p];V[a]=cl;V[a+1]=ch;V[a+0x51]=cl;V[a+0x52]=ch}}
 }
 export const newNoise=()=>new Uint8Array(1000);
-function noise(S,N,P,pg){   // 0x46603
+function noise(S,N,P,pg,seen){   // 0x46603
   if(S.b64!==0){
     let eax=S.b5c;
     for(let i=0;i<1000;i++){N[i]=((eax&0x3f)+N[i]*3)>>2;eax=(eax+0x9d)|0;eax=(eax<<11)|(eax>>>21);eax^=0x9d}
     S.b5c=eax}
+  if(!seen)return;
   let s=S.bd2,e=pg+0x141,k=0;
   const m=(i)=>{const v=(Math.imul(PIC16[s+i],S.b68)+Math.imul(N[k+i],S.b64))>>11;return v>0x3f?0x3f:v};
   for(let y=0;y<24;y++){
@@ -132,7 +133,25 @@ function pic(S,P,pg){           // 0x452ab / 0x459e6
 }
 function scale(src,so,dst,dop,n,edx){for(let i=0;i<n;i++){let v=(src[so+i]*edx)>>8;dst[dop+i]=v>0x3f?0x3f:v}}
 // one loop pass (0x45c06..0x45e24) at ISR state S and music (o,r): draws into planes P (page S.bf4), fills pal6 (768, 6-bit), flips pages
-export function pass(S,N,P,o,r,pal6){
+// seen=false: only what the next passes need (S, N, the texture buffers); a page is written completely by every pass that draws it
+export function pass(S,N,P,o,r,pal6,seen=true){
+  if(seen)colours(S,o,r,pal6);
+  if(o<=4)S.cbc=(Math.imul(SIN[S.cb8],S.c40)<<5)+S.b78|0;
+  if(S.b78>=0x1400000){S.b78=0;MEM.fill(0,OA,OA+64000);MEM.fill(0,OB,OB+64000)}
+  // render 0x4507a
+  const pg=S.bf4;
+  S.ba4=Math.imul(SIN[S.ba0],S.b9c)>>6;
+  noise(S,N,P,pg,seen);
+  if(S.n550b3!==0){
+    if(o>=8){if(S.b84!==1){S.b84=1;S.fc8=1}S.f660=0xf2300}
+    if(!seen||o===0);
+    else if(o>=8||o<4)warp(S,P,pg);
+    else if(o>4||r===0x3f)pic(S,P,pg);
+  }
+  const t=S.bf4;S.bf4=S.bfc;S.bfc=S.bf8;S.bf8=t;   // 0x45df5: xchg chain
+  return t;
+}
+function colours(S,o,r,pal6){
   const tmp=new Uint8Array(0x180);
   const A=PALS[3+S.sA],B=PALS[3+S.sB];
   for(let i=0;i<0x180;i++)tmp[i]=(A[i]*S.bb4+B[i]*S.bb8)>>8;
@@ -141,23 +160,7 @@ export function pass(S,N,P,o,r,pal6){
   let ebx=0x800-((SIN[S.b70]+0x400)*S.b6c>>8);
   let edx=Math.imul(S.c04,ebx)>>11; edx=Math.imul(edx,S.be8)>>>8; edx=Math.imul(edx,S.bec)>>>10;
   scale(tmp,0,pal6,0x180,0x180,edx);
-  if(o<=4)S.cbc=(Math.imul(SIN[S.cb8],S.c40)<<5)+S.b78|0;
-  if(S.b78>=0x1400000){S.b78=0;MEM.fill(0,OA,OA+64000);MEM.fill(0,OB,OB+64000)}
-  // render 0x4507a
-  const pg=S.bf4;
-  S.ba4=Math.imul(SIN[S.ba0],S.b9c)>>6;
-  noise(S,N,P,pg);
-  if(S.n550b3!==0){
-    if(o===8||o>8){if(S.b84!==1){S.b84=1;S.fc8=1}S.f660=0xf2300;warp(S,P,pg)}
-    else if(o===0){}
-    else if(o===4){if(r===0x3f)pic(S,P,pg)}
-    else if(o<5){warp(S,P,pg)}
-    else pic(S,P,pg);
-    if(o===8||o>8){}
-  }
   if(o>=5&&o<8){const e=(SIN[S.b94]>>4)+0x100;for(let i=0;i<0x180;i++){const v=(pal6[i]*e)>>>8;pal6[i]=v>0x3f?0x3f:v}}
-  const t=S.bf4;S.bf4=S.bfc;S.bfc=S.bf8;S.bf8=t;   // 0x45df5: xchg chain
-  return t;
 }
 export function display(P,pg,idx){for(let y=0;y<200;y++)for(let x=0;x<320;x++)idx[y*320+x]=P[x&3][pg+y*80+(x>>2)]}
 export const palette=(pal6,pal)=>{for(let i=0;i<768;i++)pal[i]=to8(pal6[i])};
@@ -168,25 +171,22 @@ export const doneK=()=>ST&&ST.done;
 export const reset=()=>{MEM.set(ORGA,OA);MEM.set(ORGB,OB)};   // texture buffers A/B are cleared by the b78 wrap (0x45d47): restore them before replaying
 
 // ---- player contract. Entry = music start (effect 0 is the first routine). Pass k starts at NINIT/TICK_HZ + k/VSYNC; ISR ticks are replayed from the entry with the music position at each tick.
-// STATEFUL (noise buffer N + LFSR b5c, while b64!=0, ~29 s; texture buffers A/B cleared at the b78 wrap; the 3 pages are fully rewritten each pass): render(t) replays from pass 0, with a checkpoint every 64 passes.
+// STATEFUL (noise buffer N + LFSR b5c, while b64!=0, ~29 s; texture buffers A/B cleared at the b78 wrap; the 3 pages are fully rewritten each pass): render(t) runs on to its pass, or again from pass 0, and draws only the last one.
 // The loop ends after the pass where [0x4dbec]==0 && [0x4dfc8]==0xff80 (0x45e2a..0x45e41): later t shows that last pass.
-const CKN=64;
-let ST=null, CK=[];
-const snap=ST=>({k:ST.k,S:{...ST.S},P:ST.P.map(a=>a.slice()),N:ST.N.slice(),A:MEM.slice(OA,OA+64000),B:MEM.slice(OB,OB+64000),idx:ST.idx.slice(),pal6:ST.pal6.slice(),done:ST.done});
-const restore=c=>{MEM.set(c.A,OA);MEM.set(c.B,OB);return{k:c.k,S:{...c.S},P:c.P.map(a=>a.slice()),N:c.N.slice(),idx:c.idx.slice(),pal6:c.pal6.slice(),done:c.done}};
+let ST=null;
 function fresh(){reset();return{k:-1,S:newS(),P:newV(),N:newNoise(),idx:new Uint8Array(64000),pal6:new Uint8Array(768),done:-1,pos:null}}
-function runPass(ST){
+function runPass(ST,wanted){
   const k=++ST.k, tk=NINIT/TICK_HZ+k/VSYNC, S=ST.S, n=Math.floor(tk*TICK_HZ);
   if(S.n<NINIT)S.n=NINIT;
   while(S.n<n){const p=pos((S.n+1)/TICK_HZ);isrStep(S,p.order,p.row)}
-  const p=pos(tk), pg=pass(S,ST.N,ST.P,p.order,p.row,ST.pal6);display(ST.P,pg,ST.idx);
+  const p=pos(tk), seen=k===wanted||S.bec===0&&S.fc8===0xff80;   // the loop's last pass is the one that stays
+  const pg=pass(S,ST.N,ST.P,p.order,p.row,ST.pal6,seen);if(seen)display(ST.P,pg,ST.idx);
   if(S.bec===0&&S.fc8===0xff80)ST.done=k;
 }
 export function render(t,ctx){
   let k=Math.max(0,Math.floor((t-NINIT/TICK_HZ)*VSYNC));
   if(ST&&ST.done>=0)k=Math.min(k,ST.done);
-  let c=null;for(let i=Math.min(CK.length-1,Math.floor(k/CKN));i>=0;i--)if(CK[i]&&CK[i].k<=k){c=CK[i];break}
-  if(!ST||k<ST.k||(c&&c.k>ST.k))ST=c?restore(c):fresh();
-  while(ST.k<k&&ST.done<0){runPass(ST);if(ST.k%CKN===CKN-1&&!CK[(ST.k+1)/CKN-1])CK[(ST.k+1)/CKN-1]=snap(ST)}
+  if(!ST||k<ST.k)ST=fresh();
+  while(ST.k<k&&ST.done<0)runPass(ST,k);
   ctx.idx.set(ST.idx);palette(ST.pal6,ctx.pal);return true;
 }
